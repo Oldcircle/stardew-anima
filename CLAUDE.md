@@ -1,5 +1,8 @@
 # Stardew Anima — LLM Agent 玩星露谷
 
+> **GitHub**: https://github.com/Oldcircle/stardew-anima (私有仓库)
+
+
 > 让 LLM 通过纯文字工具自主玩 Stardew Valley。无视觉、无截图、纯语义工具调用。
 
 ## 第一性原理
