@@ -123,9 +123,9 @@ def classify_tile(raw: dict[str, Any]) -> Tile:
             return Tile(*pos, TileKind.CROP_MATURE, raw)
         return Tile(*pos, TileKind.CROP_GROWING, raw)
 
-    # debris — StarDojo puts these in object_at_tile, not debris_at_tile.
-    # Match either field for resilience across game/mod versions.
-    debris_text = f"{debris} {obj}".strip()
+    # debris — StarDojo puts most in object_at_tile, but trees are a
+    # TerrainFeature so they live in terrain_at_tile. Match all three fields.
+    debris_text = f"{debris} {obj} {terrain}".strip()
     if "weed" in debris_text:
         return Tile(*pos, TileKind.DEBRIS_WEED, raw)
     if "twig" in debris_text or "stick" in debris_text or "branch" in debris_text:

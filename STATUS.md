@@ -16,7 +16,92 @@
 - `server/__main__.py` — MCP stdio server
 - **46 个 pytest 单元测试，全部通过**（< 2 秒，零网络零游戏依赖）
 
-**Phase 2.5 — Tier 1 工具集重设计**：✅ 实现完成 + Live 验证完成
+**Phase 2.5 — Tier 1 + cleanup 工具集**：✅ 全部实现并 live 验证
+
+### 工具总数：25 个（Tier 1 22 + cleanup 3）
+
+### 今日新增（2026-04-08）
+
+- **cleanup 工具集（`tools/cleanup.py`）**
+  - `chop_trees_nearby(radius, max_count)` — 装备斧头 → 找树 → 反复砍直到倒（基础斧头 ~15 次/树）→ 自动小范围寻路捡掉落物
+  - `clear_weeds_nearby(radius, max_count)` — 装备镰刀 → 单击清除杂草
+  - `mine_stones_nearby(radius, max_count)` — 装备镐头 → 单/多击挖石
+  - 共享 helper：`_act_until_done(target, max_swings, is_done_predicate)` 多击循环；`_walk_pickup_pattern(cx, cy, radius)` 拾取模式
+- **`shop_buy` 工具** — 通过 mod 新增的 `open_shop` API 直接打开商店菜单（绕开 right-click 模拟），然后 `choose_option` 购买
+
+### 今日修的真 bug
+
+1. **face → use 朝向 bug**：StarDojo Python wrapper 的 `use(direction)` 内部会先 `turn(direction)` 重置朝向。Bridge.use() 现在直接发 raw "use" socket 命令绕开 wrapper（`bridge/proxy.py`）
+2. **树分类**：树存在 `terrain_at_tile` 字段（`StardewValley.TerrainFeatures.Tree`），原分类器只看 debris/obj 字段。修了 `world/tiles.py` 同时检查三个字段
+3. **C# mod `testUtils.callTryToPurchaseItem`**：原代码是 `NotImplementedException` stub，导致 `buy_from_shop` 静默失败。改成直接扣钱 + addItemToInventoryBool 实现
+4. **navigate_chain 太快检查到达**：interact 触发的 warp 不是同步发生，加了 6×0.5s 重试循环
+5. **building doors 不在 warp 列表**：Stardew 建筑门是 tile-action 触发，不是 warp。加了 `bridge/map_graph.py` 的 `DOOR_ENTRIES` 表（已含 SeedShop / FarmHouse），navigate_chain 自动处理"走到门→面对→交互"
+
+### Live 已验证（25 个工具）
+
+| 工具 | 状态 | 备注 |
+|---|---|---|
+| observe / check_inventory / check_farm_state | ✅ | watered/dry 状态可见 |
+| lookup_seasonal_crops / lookup_crop / lookup_npc | ✅ | |
+| go_to / go_to_tile / face | ✅ | 多跳跨地图 + 建筑门 |
+| equip | ✅ | |
+| till_area | ✅ | 6 格 + 自动清障 |
+| water_all | 🟡 | 浇水生效，批处理偶发 use 漏触（小问题） |
+| plant_seeds / harvest_all | ✅ | 错误路径过 |
+| eat / sleep_until_morning | ✅ | sleep 真睡过夜 |
+| talk_to / give_gift | ✅ | 多跳到 NPC + 推对话 |
+| ship | ✅ | 错误路径 |
+| shop_buy | ✅ | 通过 mod open_shop 直通车 |
+| **chop_trees_nearby** | ✅ | 1 次链路砍 2 棵 + 30 次斧头 + 0 跳过 |
+| **clear_weeds_nearby** | ✅ | 9/12 株 |
+| **mine_stones_nearby** | ✅ | 6/8 块 |
+
+### Phase 2.5 完成情况
+
+- ✅ 25 个意图级工具
+- ✅ 110 个 mock 单元测试（< 0.3 秒）
+- ✅ 主要工具 live 验证
+- ✅ MCP server 接 Claude Desktop 跑通
+- ✅ GitHub 仓库 Oldcircle/stardew-anima 私有
+
+---
+
+## 下次会话入口（钓鱼）
+
+用户已经搞到了钓鱼竿。下次会话目标：实现 `fish_one_catch` 工具。
+
+### 钓鱼任务设计要点
+
+> **核心约定（用户定）**：钓鱼工具**不需要保证成功**。失败 OK，关键是返回明确结果让 AI 决策。
+
+- **任意水域**：钓鱼可以在任何水域（农场池塘、Forest 河、Mountain 湖、Beach 海）。每个地图水域有不同鱼种
+- **多水域换图**：连续失败时 AI 自己 go_to 别的水域再试
+- **小游戏不强求**：不 patch mod 自动赢——失败是允许的。可选简单优化：小游戏期间发送几次 use 命令"按住"，可能稍微提高成功率（不必须）
+- **返回 schema 明确**：`{ok: bool, fish_caught: str | None, reason: 'caught' | 'escaped' | 'no_bite' | 'no_water' | 'no_rod'}`
+
+### 下次会话先做的事
+
+1. 写 `tools/fishing.py` 的 `fish_one_catch(direction)` 工具：
+   - 装备钓竿（'Bamboo Pole' / 'Fiberglass Rod' / 'Iridium Rod' 任一）
+   - 转向水面
+   - cast (bridge.use())
+   - poll observe 等 BobberBar 菜单或鱼咬钩信号
+   - 再 use hook
+   - 等小游戏结束（poll 看 menu 关闭）
+   - 比对背包 diff 看有没有新增鱼
+   - 返回 `{ok, fish_caught, reason}`
+2. 写 `fish_at_location(max_attempts)` 高层工具：找水边瓦片 → 走过去 → 调 fish_one_catch N 次 → 累计返回
+3. 写 `data/fish.py` 知识库：水域 → 鱼种 + 最佳季节/时间
+5. Live 测试需要：玩家身上有钓竿（已有），白天，附近有水
+
+### 已知限制传递
+
+- water_all 批处理仍偶发漏击（不是钓鱼问题，但记一下）
+- shop_buy 仍需要 `open_shop` mod patch 加载（已编译，进游戏会自动用）
+
+---
+
+
 
 ### Live 验证结果（21 个工具）
 

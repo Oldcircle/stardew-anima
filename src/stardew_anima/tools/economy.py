@@ -115,46 +115,48 @@ def shop_buy_handler(args: dict[str, Any]) -> ToolResult:
 
     bridge = get_bridge()
 
-    if not bridge.navigate_chain("SeedShop"):
-        return ToolResult(ok=False, summary="无法走到 Pierre 的种子店", reason="cannot_reach_shop")
-
-    from ..bridge.proxy import parse_direction
-
-    sx, sy = _PIERRE_STAND
-    px, py, _, _ = _player_state(bridge)
-    if (px, py) != (sx, sy):
-        if not bridge.move_to_tile(sx, sy):
-            # Re-check — auto-pathing returns False if source==dest
-            px, py, _, _ = _player_state(bridge)
-            if (px, py) != (sx, sy):
-                return ToolResult(ok=False, summary="走不到 Pierre 柜台前的位置", reason="counter_unreachable")
-    bridge.face(_PIERRE_FACE)
-    bridge.proxy.interact(parse_direction(_PIERRE_FACE))
-    time.sleep(0.5)
+    # Direct open via the mod's open_shop API. This bypasses the right-click
+    # simulation entirely: no need to walk to the counter, no pause/menu
+    # interference, no pixel-math near-misses. The game just opens the menu.
+    money_before = int(bridge.observe().get("Player", {}).get("Money", 0))
+    resp = bridge._raw(f"open_shop%SeedShop%Pierre", timeout=10)
+    if resp is None or resp.strip().lower() not in {"true", "ok"}:
+        return ToolResult(
+            ok=False,
+            summary=f"无法打开 Pierre 的店（mod open_shop 返回 {resp!r}）",
+            reason="shop_not_open",
+            data={"response": resp},
+        )
+    time.sleep(0.4)
 
     obs = bridge.observe()
     menu = obs.get("CurrentMenuData") or {}
-    money_before = int(obs.get("Player", {}).get("Money", 0))
     shop_data = menu.get("shopMenuData") or menu.get("ShopMenuData")
     if not shop_data:
         return ToolResult(
             ok=False,
-            summary=f"Pierre 的店没打开（菜单类型 {menu.get('type', '?')}）",
+            summary=f"open_shop 返回 true 但 shopMenuData 为空（菜单类型 {menu.get('type', '?')}）",
             reason="shop_not_open",
         )
 
-    items_for_sale = (
-        shop_data.get("items")
-        or shop_data.get("forSale")
-        or shop_data.get("ForSale")
-        or shop_data
-    )
-    if not isinstance(items_for_sale, list):
+    # shopMenuData may be either a list of item entries or a dict wrapping
+    # one. Normalize.
+    if isinstance(shop_data, list):
+        items_for_sale = shop_data
+    elif isinstance(shop_data, dict):
+        items_for_sale = (
+            shop_data.get("items")
+            or shop_data.get("forSale")
+            or shop_data.get("ForSale")
+            or []
+        )
+    else:
+        items_for_sale = []
+    if not isinstance(items_for_sale, list) or not items_for_sale:
         return ToolResult(
             ok=False,
-            summary=f"无法解析商店库存（type={type(items_for_sale).__name__}）",
+            summary=f"商店库存为空或解析失败（type={type(shop_data).__name__}）",
             reason="shop_parse_error",
-            data={"shop_data_keys": list(shop_data.keys()) if isinstance(shop_data, dict) else None},
         )
 
     target_index = None
@@ -197,8 +199,10 @@ def shop_buy_handler(args: dict[str, Any]) -> ToolResult:
             data={"price": target_price, "needed": total_cost, "have": money_before},
         )
 
-    bridge.choose_option(target_index, qty, None)
-    time.sleep(0.4)
+    # ActionsAPI.choose_option does `index = index - 1` and treats index 0
+    # as "exit menu". So to buy the i-th item, we pass i+1.
+    bridge.choose_option(target_index + 1, qty, 0)
+    time.sleep(0.5)
     bridge.proxy._post_message("exit_menu")
     time.sleep(0.3)
 

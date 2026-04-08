@@ -95,6 +95,53 @@ def _act_on_tile(bridge, target_x: int, target_y: int) -> bool:
     return True
 
 
+def _act_until_done(
+    bridge,
+    target_x: int,
+    target_y: int,
+    max_swings: int,
+    is_done,
+) -> tuple[bool, int]:
+    """Repeatedly use the equipped tool on a tile until ``is_done`` returns True.
+
+    For multi-hit obstacles like trees and big rocks: walk adjacent + face once,
+    then keep swinging until the predicate says we're done (or we exceed
+    ``max_swings``).
+
+    Returns ``(done, swings_used)``.
+    """
+    import time as _t
+
+    if not _walk_adjacent_to(bridge, target_x, target_y):
+        return False, 0
+    px, py, _, _ = _player_state(bridge)
+    facing = _direction_to_neighbor(px, py, target_x, target_y)
+    if facing is None:
+        return False, 0
+    bridge.face(facing)
+
+    for swing in range(max_swings):
+        bridge.use()
+        _t.sleep(0.4)  # let the tool animation finish so the next get_tile_info is fresh
+        if is_done(bridge, target_x, target_y):
+            return True, swing + 1
+    return False, max_swings
+
+
+def _walk_pickup_pattern(bridge, cx: int, cy: int, radius: int = 1) -> int:
+    """Walk over a small cross-pattern around (cx, cy) so the player auto-picks
+    up any ground items the game dropped there. Returns the number of tiles
+    successfully walked to."""
+    visited = 0
+    offsets = [(0, 0)]
+    for r in range(1, radius + 1):
+        offsets += [(-r, 0), (r, 0), (0, -r), (0, r)]
+    for dx, dy in offsets:
+        if bridge.move_to_tile(cx + dx, cy + dy):
+            visited += 1
+    return visited
+
+
 def _scan_tiles(bridge, radius: int = 8) -> list[Tile]:
     raw = bridge.get_surroundings_parsed(size=radius)
     return [classify_tile(t) for t in raw]

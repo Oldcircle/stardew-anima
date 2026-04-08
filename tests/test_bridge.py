@@ -44,9 +44,11 @@ def test_move_relative_returns_bool(fake_proxy):
     assert fake_proxy.last_post_message == "move_relative%2%-1"
 
 
-def test_use_passes_zero_direction(fake_proxy):
+def test_use_sends_raw_use_command(fake_proxy):
+    """Bridge.use bypasses StarDojo's use(direction) wrapper to avoid the
+    wrapper's hidden turn(direction) side effect that would override face()."""
     Bridge(fake_proxy).use()
-    assert fake_proxy.calls == [("use", (0,), {})]
+    assert ("_post_message", ("use",), {}) in fake_proxy.calls
 
 
 def test_observe_returns_dict(fake_proxy):

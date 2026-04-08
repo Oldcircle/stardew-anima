@@ -4,7 +4,7 @@
 
 ## What it is
 
-A Python MCP server that exposes **22 intent-level tools** for Stardew Valley
+A Python MCP server that exposes **25 intent-level tools** for Stardew Valley
 agents. Built on top of [StarDojo](https://github.com/StarDojo2025/stardojo)'s
 SMAPI mod for socket-based game control. Inspired by anima's tool-based
 agent architecture.
@@ -26,7 +26,7 @@ StardojoMod (C# SMAPI plugin)
 Stardew Valley
 ```
 
-## Tools (22)
+## Tools (25)
 
 | Category | Tools |
 |---|---|
@@ -34,6 +34,7 @@ Stardew Valley
 | **Movement** | `go_to(target)` (multi-hop cross-map), `go_to_tile(x,y)`, `face(direction)` |
 | **Inventory** | `equip(item_name)` |
 | **Farming** | `till_area(width, height)`, `water_all`, `plant_seeds(seed)`, `harvest_all` |
+| **Cleanup** | `chop_trees_nearby`, `clear_weeds_nearby`, `mine_stones_nearby` |
 | **Survival** | `eat(item)`, `sleep_until_morning` |
 | **Social** | `talk_to(npc)`, `give_gift(npc, item)` |
 | **Economy** | `ship(item, qty)`, `shop_buy(item, qty)` |

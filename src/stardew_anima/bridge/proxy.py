@@ -218,9 +218,12 @@ class Bridge:
     # ---- interactions ---------------------------------------------------
 
     def use(self) -> None:
-        # StarDojo's `use` accepts an optional direction; we pass 0 because
-        # callers always face the target first via `face()`.
-        self.proxy.use(0)
+        # IMPORTANT: bypass StarDojo's Python `use(direction)` wrapper. That
+        # wrapper calls `self.turn(direction)` internally before sending "use",
+        # which silently overrides whatever direction we just set via `face()`.
+        # We send the raw "use" socket command so the C# side reads the
+        # player's *current* facing direction (the one we just set).
+        self.proxy._post_message("use")
 
     def interact(self, direction: str | int) -> None:
         self.proxy.interact(parse_direction(direction))

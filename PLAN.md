@@ -51,6 +51,24 @@
 - ✅ summarizer 按真实 schema 升级
 - ✅ MCP server 接 Claude Desktop 通
 
+## Phase 2.6 — Fishing（下次会话）
+
+钓鱼是 Stardew 早期最重要的金钱来源。
+
+### 关键设计
+
+> **核心约定（用户定）**：钓鱼工具**不需要保证成功**。失败是允许的——只要返回明确的成败状态和钓到的东西就行。AI 自己决定要不要换地方、要不要继续。
+
+1. **`fish_one_catch(direction)` 工具**：装备钓竿 → 转向水面 → cast → poll 等 "!" exclamation → hook → 等小游戏结束 → 返回结果
+   - 返回 schema：`{ok: bool, fish_caught: str | None, reason: 'caught' | 'escaped' | 'no_bite' | 'no_water'}`
+   - **不 patch mod 自动赢** —— LLM 不操作 BobberBar 时鱼大概率会跑（vanilla 行为）。这是预期的，AI 自己选择重试/换地图
+   - 可选增强：脚本在小游戏期间发送多次 use 命令"按住"（等同人类按住左键），可能提高成功率
+2. **`fish_at_location(max_attempts)` 高层工具**：自动找当前地图的水边瓦片 → 走过去 → 调 `fish_one_catch` 多次 → 累计返回
+3. **`data/fish.py` 知识库**：水域 → 鱼种 + 最佳季节/时间，供 AI 决策"该去哪钓"
+4. **关键约定**：钓鱼可以在**任何水域**进行，每个水域有不同鱼。脚本应支持自动换水域（连续失败时建议换图，AI 自己 go_to）
+
+详见 STATUS.md 末尾的"下次会话入口"。
+
 ## Phase 2.5 — Tier 1 工具集重设计（当前）
 
 **核心**：把"motor primitive"工具全部砍掉，按 anima 风格重设为意图级。

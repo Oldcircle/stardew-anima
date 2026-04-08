@@ -10,6 +10,7 @@ from . import (  # noqa: F401  (register on import)
     movement,
     inventory,
     farming,
+    cleanup,
     survival,
     social,
     economy,
