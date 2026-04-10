@@ -1,91 +1,121 @@
 # Stardew Anima
 
-> Let an LLM play Stardew Valley like a human, through high-level intent tools — no vision required.
+<p align="center">
+  <strong>Let AI play Stardew Valley — no vision, no screenshots, just intent.</strong>
+</p>
 
-## What it is
+<p align="center">
+  <a href="https://github.com/Oldcircle/stardew-anima"><img src="https://img.shields.io/badge/MCP-Server-blue?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiPjxwYXRoIGQ9Ik0xMiAyTDIgN2wxMCA1IDEwLTV6Ii8+PHBhdGggZD0iTTIgMTdsMTAgNSAxMC01Ii8+PHBhdGggZD0iTTIgMTJsMTAgNSAxMC01Ii8+PC9zdmc+" alt="MCP Server"></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10+"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License"></a>
+</p>
 
-A Python MCP server that exposes **25 intent-level tools** for Stardew Valley
-agents. Built on top of [StarDojo](https://github.com/StarDojo2025/stardojo)'s
-SMAPI mod for socket-based game control. Inspired by anima's tool-based
-agent architecture.
+<p align="center">
+  A Python <a href="https://modelcontextprotocol.io/">MCP server</a> that gives LLM agents <strong>28 semantic tools</strong> to farm, fish, forage, and socialize in Stardew Valley.<br>
+  Built on <a href="https://github.com/StarDojo2025/stardojo">StarDojo</a>. Inspired by <a href="https://github.com/piyawat-sourcegems/anima">Anima</a>.
+</p>
 
-**Design principle**: AI declares *what* it wants ("till a 3×4 plot in front
-of me"), the script handles *how* (auto-equip the hoe, clear weeds and stones,
-walk every tile, hoe each one). The LLM never thinks in coordinates,
-inventory slot indices, or button presses.
+---
+
+## How It Works
 
 ```
-You / Claude Desktop
-        ↓ MCP protocol
-stardew-anima server (Python)
-        ↓ semantic tools
-Bridge adapter
-        ↓ socket
-StardojoMod (C# SMAPI plugin)
-        ↓
-Stardew Valley
+Claude / Any MCP Client
+        | MCP protocol (stdio)
+        v
+  stardew-anima          28 semantic tools
+   Python server          "till a 3x4 plot" not "face; use; step; face; use..."
+        | socket
+        v
+  StarDojo SMAPI Mod      C# plugin inside the game
+        |
+        v
+  Stardew Valley           the actual game, unmodified
 ```
 
-## Tools (25)
+**The core idea:** AI declares _what_ it wants ("till a 3x4 plot"), the server handles _how_ (equip hoe, clear weeds, walk tiles, till each one). The LLM never touches coordinates, inventory slots, or button presses.
 
-| Category | Tools |
-|---|---|
-| **Awareness** | `observe`, `check_farm_state`, `check_inventory` |
-| **Movement** | `go_to(target)` (multi-hop cross-map), `go_to_tile(x,y)`, `face(direction)` |
-| **Inventory** | `equip(item_name)` |
-| **Farming** | `till_area(width, height)`, `water_all`, `plant_seeds(seed)`, `harvest_all` |
-| **Cleanup** | `chop_trees_nearby`, `clear_weeds_nearby`, `mine_stones_nearby` |
-| **Survival** | `eat(item)`, `sleep_until_morning` |
-| **Social** | `talk_to(npc)`, `give_gift(npc, item)` |
-| **Economy** | `ship(item, qty)`, `shop_buy(item, qty)` |
-| **Knowledge** | `lookup_seasonal_crops`, `lookup_crop`, `lookup_npc` |
-| **Escape hatches** | `interact_in_direction`, `choose_dialog_option` |
+## Highlights
 
-The farming tools are the heart of the design: `till_area` auto-clears weeds /
-stones / twigs in the target rect (switching tools as needed), `water_all`
-walks every unwatered tilled tile in scan range, `plant_seeds` plants until
-seeds run out. AI calls one tool per intent, not one per tile.
+- **[Intent-Level Tools](#tools-28)** — `till_area(3,4)` auto-equips, clears obstacles, walks tiles, and tills. One call = one human intention. If the AI needs 3 calls to do "one thing", the tool granularity is wrong.
+- **[Zero Vision](#constraints)** — pure text observation. No screenshots, no pixels. `observe()` returns a compact summary like `[Spring 12 · 09:30 · Sunny] Stamina 245/270 · Gold ¥850 · ...`
+- **[Structured Failure](#structured-failure)** — every tool returns `{ok, summary, reason, data}`. Partial success is first-class: `water_all` returns `{watered: 30, partial: true, stopped: "low_stamina"}` and lets the AI decide what to do next.
+- **[Cross-Map Navigation](#movement)** — `go_to("Pierre")` runs BFS over a 35-location adjacency graph with door entries. The AI says where, not how.
+- **[Static Knowledge](#knowledge)** — 18 crops, 18 NPCs, 5 fishing domains baked in. `lookup_seasonal_crops()` tells the AI what to plant without wiki-crawling.
+- **[126 Tests](#testing)** — full mock test suite runs in <2.5s with zero game dependency. 21 tools verified live in a real Stardew Valley session.
 
-The high-level tools are powered by:
-- Cross-map BFS over a 35-location adjacency graph
-- A door-entry table for buildings (interact-triggered, not warp-triggered)
-- A tile classifier (TileKind enum: empty / tilled_dry / tilled_watered /
-  crop_growing / crop_mature / debris_weed / debris_stone / ...)
+## Tools (28)
 
-## Install
+| Category | Tools | What They Do |
+|---|---|---|
+| **Awareness** | `observe` `check_farm_state` `check_inventory` | See the world as structured text |
+| **Movement** | `go_to` `go_to_tile` `face` | Cross-map BFS navigation + local positioning |
+| **Inventory** | `equip` | Fuzzy-match item by name, auto-select slot |
+| **Farming** | `till_area` `water_all` `plant_seeds` `harvest_all` | Full crop lifecycle in 4 calls |
+| **Cleanup** | `chop_trees_nearby` `clear_weeds_nearby` `mine_stones_nearby` | Area cleanup with auto-equip |
+| **Fishing** | `scan_fishing_spots` `fish_one_catch` `fish_at_location` | Find water, cast, hook — minigame is real |
+| **Social** | `talk_to` `give_gift` | Navigate to NPC + interact |
+| **Survival** | `eat` `sleep_until_morning` | Stay alive, end the day |
+| **Economy** | `ship` `shop_buy` | Sell produce, buy from shops |
+| **Knowledge** | `lookup_seasonal_crops` `lookup_crop` `lookup_npc` | In-memory game wiki |
+| **Escape Hatches** | `interact_in_direction` `choose_dialog_option` | Low-level fallbacks when needed |
+
+### Design Principles
+
+The farming tools are the heart of the design:
+
+- **`till_area`** auto-clears weeds/stones/twigs in the target rectangle (switching tools as needed), then tills every empty tile
+- **`water_all`** walks every unwatered tilled tile in scan range — one call waters the whole farm
+- **`plant_seeds`** plants until seeds run out, skipping already-planted tiles
+- **Batch tools never auto-eat** — if stamina runs low, the tool stops and returns `{partial: true, stopped: "low_stamina"}`. The _AI_ decides whether to eat, sleep, or give up
+
+### Structured Failure
+
+Every tool returns a typed result:
+
+```python
+ToolResult(
+    ok=False,
+    summary="Watered 30 of 48 tiles, stopped: low stamina",
+    reason="low_stamina",       # machine-readable enum
+    data={"watered": 30, "remaining": 18, "partial": True}
+)
+```
+
+The AI reads `reason` as a code, not a string to parse. This makes retry/recovery decisions trivial.
+
+## Quick Start
+
+### Prerequisites
+
+- **Stardew Valley** (Steam) + **SMAPI** installed
+- **StarDojo mod** loaded in SMAPI (socket-based game control)
+- **Python 3.10+** and **uv** (package manager)
+
+### Install
 
 ```bash
-# Prereqs: Stardew Valley + SMAPI installed
-# Plus the StarDojo mod (we use a patched fork; see docs)
-
-git clone https://github.com/<you>/stardew-anima.git
+git clone https://github.com/Oldcircle/stardew-anima.git
 cd stardew-anima
 uv sync
 ```
 
-Set `STARDOJO_PORT` env var (default 10783) and make sure StarDojo points
-at your Stardew install via `vendor/stardojo/env/.env`.
-
-## Run
+### Run as MCP Server
 
 ```bash
-# Unit tests (101 mock tests, ~0.3s, no game required)
-uv run pytest
-
-# Live tests (requires running game with StardojoMod loaded)
-STARDOJO_PORT=10783 uv run pytest -m live
-
-# MCP server (stdio — for Claude Desktop / Cursor / any MCP client)
+# Start the server (stdio transport)
 uv run python -m stardew_anima.server
 ```
 
-To use with **Claude Desktop**, add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
+### Claude Desktop Integration
+
+Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 ```json
 {
   "mcpServers": {
     "stardew-anima": {
-      "command": "/opt/homebrew/bin/uv",
+      "command": "uv",
       "args": [
         "--directory", "/path/to/stardew-anima",
         "run", "python", "-m", "stardew_anima.server"
@@ -96,41 +126,111 @@ To use with **Claude Desktop**, add to `~/Library/Application Support/Claude/cla
 }
 ```
 
-## Project layout
+Then open Claude Desktop — you'll see 28 Stardew tools available. Start a new day, tell Claude to farm, and watch it go.
+
+### Claude Code Integration
+
+Add to your Claude Code MCP settings:
+
+```json
+{
+  "mcpServers": {
+    "stardew-anima": {
+      "command": "uv",
+      "args": [
+        "--directory", "/path/to/stardew-anima",
+        "run", "python", "-m", "stardew_anima.server"
+      ],
+      "env": { "STARDOJO_PORT": "10783" }
+    }
+  }
+}
+```
+
+## Architecture
 
 ```
-stardew-anima/
-├── CLAUDE.md / PLAN.md / DESIGN.md / STATUS.md   # docs (read first)
-├── pyproject.toml
-├── src/stardew_anima/
-│   ├── bridge/        # StarDojo adapter (socket + map graph + door entries)
-│   ├── obs/           # JSON → Chinese text summarizer
-│   ├── world/         # tile classifier, inventory parser, farm state
-│   ├── data/          # static knowledge (crops, NPCs)
-│   ├── tools/         # 22 semantic tools, anima-style registry
-│   └── server/        # MCP stdio entry point
-└── tests/             # 101 mock tests + live test suite
+src/stardew_anima/
+├── server/        MCP stdio entry point — lists tools, dispatches calls
+├── tools/         28 semantic tools with decorator-based auto-registration
+│   ├── registry.py    @tool decorator + ToolRegistry
+│   ├── farming.py     till / water / plant / harvest
+│   ├── fishing.py     scan / cast / hook
+│   ├── movement.py    cross-map BFS navigation
+│   ├── social.py      talk / gift
+│   └── ...
+├── bridge/        StarDojo adapter — thin socket wrapper
+│   ├── proxy.py       ActionProxy communication
+│   └── map_graph.py   35-location adjacency graph + door entries
+├── obs/           JSON → text summarizer (game state → LLM-friendly text)
+├── world/         Tile classifier, inventory parser, farm state aggregator
+└── data/          Static knowledge (18 crops, 18 NPCs, 5 fishing domains)
 ```
 
-## Status
+**Adding a new tool** is one file + one decorator:
 
-**Phase 2.5 complete (mostly)** — see [STATUS.md](./STATUS.md) for the live
-test report. Remaining issues: shop_buy can navigate to the counter but the
-right-click simulation doesn't reliably open Pierre's shop menu (under
-investigation). The other 21 tools are verified live.
+```python
+from .registry import tool, get_bridge, ToolResult
 
-**Phase 3** (next): port anima's agent loop, memory/impression system,
-persona YAML, internal monologue.
+@tool(
+    name="my_new_tool",
+    description="Does something cool",
+    parameters={
+        "type": "object",
+        "properties": {"target": {"type": "string"}},
+    },
+)
+def my_new_tool(args: dict) -> ToolResult:
+    bridge = get_bridge()
+    # ... do the thing ...
+    return ToolResult(ok=True, summary="Done!")
+```
 
-## Constraints (the rules)
+The MCP server picks it up automatically — no central wiring needed.
 
-- **AI does not generate NPC dialogue.** The game produces all speech;
-  the agent only chooses *who* to talk to and *which option* to pick.
-- **No vision.** All observation is text. Screenshots are intentionally
-  ignored even though the mod exposes them.
-- **Intent over action.** If the AI needs to call the same tool 3 times
-  to do "one thing a human would do", the tool granularity is wrong.
+## Testing
+
+```bash
+# Unit tests — 126 mock tests, ~2.5s, no game required
+uv run pytest
+
+# Live tests — requires Stardew Valley + SMAPI + StarDojo running
+STARDOJO_PORT=10783 uv run pytest -m live
+```
+
+Every tool has a corresponding mock test that verifies the socket commands it emits. Live tests run against the actual game with `@pytest.mark.live`.
+
+## Constraints
+
+These are intentional design decisions, not limitations:
+
+| Rule | Why |
+|---|---|
+| **AI does not generate NPC dialogue** | The game produces all speech. The agent chooses _who_ to talk to and _which option_ to pick — it never writes lines. |
+| **No vision, no screenshots** | All observation is text. This forces the tools to expose meaningful state, not raw pixels. |
+| **Intent over action** | If the AI calls the same tool 3 times to do "one thing a human would do", the tool granularity is wrong. |
+| **No auto-recovery** | Batch tools stop on failure and report. The AI decides whether to eat, sleep, retry, or give up. |
+
+## Roadmap
+
+- [x] **Phase 1** — Minimal MCP server, 10 tools, 46 tests
+- [x] **Phase 2** — Live game integration + debugging
+- [x] **Phase 2.5** — Intent-level tool redesign (22 tools)
+- [x] **Phase 2.6** — Fishing system (28 tools, 126 tests)
+- [ ] **Phase 3** — Agent decision loop, memory/impression system, persona YAML
+- [ ] **Phase 4** — WebSocket frontend, multi-agent support
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Language | Python 3.10+ |
+| Package Manager | [uv](https://github.com/astral-sh/uv) |
+| MCP Framework | [mcp](https://pypi.org/project/mcp/) (official SDK) |
+| Game Interface | [StarDojo](https://github.com/StarDojo2025/stardojo) (SMAPI mod + Python wrapper) |
+| Testing | pytest + pytest-asyncio |
+| Build | hatchling (PEP 517) |
 
 ## License
 
-MIT
+[MIT](LICENSE)
