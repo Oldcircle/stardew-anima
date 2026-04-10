@@ -59,7 +59,7 @@ stardew-anima/
 - **Phase 2**：✅ 真游戏 live 联调
 - **Phase 2.5**：✅ Tier 1 重设计，22 个意图级工具
 - **Phase 2.5+**：✅ cleanup 工具集（chop_trees / clear_weeds / mine_stones），共 25 工具，110 mock 测试
-- **Phase 2.6（下次会话）**：钓鱼（mod patch BobberBar 自动赢 + 多水域支持）
+- **Phase 2.6**：✅ 钓鱼（scan_fishing_spots + fish_one_catch + fish_at_location，28 工具，126 mock 测试）— 待 live 验证
 - **Phase 3**：anima 风格 agent 主循环 + 记忆/印象 + 人格
 - **Phase 4**：WebSocket 前端 + 多 agent
 

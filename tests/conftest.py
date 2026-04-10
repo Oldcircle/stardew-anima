@@ -71,6 +71,12 @@ class FakeProxy:
         # StarDojo returns a JSON string of a list of JSON strings.
         return json.dumps([json.dumps(t) for t in self.surroundings_returns])
 
+    fish_auto_result: dict | None = None
+
+    def fish_auto(self):
+        """Test seam: bypass the C# autopilot and return a canned result."""
+        return self.fish_auto_result or {"ok": False, "reason": "no_catch"}
+
     def get_tile_info(self, x, y):
         self._rec("get_tile_info", x, y)
         for t in self.surroundings_returns:

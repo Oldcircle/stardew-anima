@@ -11,6 +11,7 @@ from . import (  # noqa: F401  (register on import)
     inventory,
     farming,
     cleanup,
+    fishing,
     survival,
     social,
     economy,

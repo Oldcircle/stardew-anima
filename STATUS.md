@@ -4,6 +4,30 @@
 
 ## 当前进度
 
+**阶段**：Phase 2.6 — 钓鱼 ✅ **代码 + mock 测试完成**（待 live 验证）
+
+**今日新增（2026-04-10）**：
+- `tools/fishing.py` — 新增 `scan_fishing_spots(radius)` 工具：
+  - 扫描周围水块，按曼哈顿距离 ≤2 聚类成独立钓点
+  - 返回每个钓点的 id、水块数量、中心坐标、距离、岸边坐标、面朝方向、是否可达
+  - 附带当前地图 + 当季可钓鱼种信息
+- `fish_at_location` 新增 `spot_id` 和 `target_tile` 可选参数：
+  - `spot_id` — 配合 scan_fishing_spots 返回的 id，走到指定钓点
+  - `target_tile` — 直接指定坐标 [x, y]，走到该位置附近钓鱼
+  - 不传则保持原行为（走最近的水）
+- 内部新增 `_cluster_water_tiles(waters, max_gap)` 和 `_shore_for_cluster()` helper
+- 工具总数：**28**（25 + 3 钓鱼）
+- **mock 测试 126 个全绿**（< 2.4 秒，新增 6 个钓鱼测试）
+
+**之前新增（2026-04-08 续）**：
+- `world/tiles.py` — 新增 `TileKind.WATER`，分类器识别 `terrain_at_tile=Water` / `tile_properties` 含 "Water"，避免与 watered hoedirt 冲突
+- `data/fish.py` — 5 种水域 → 鱼种知识库（river / lake / ocean / farm_pond / forest_pond）+ `fish_for_location(loc, season)` 查询
+- `tools/fishing.py` — `fish_one_catch` + `fish_at_location` 初版
+
+**下一步**：让用户在真游戏跑 `scan_fishing_spots` / `fish_at_location(spot_id=N)` live 验证（需要带钓竿走到水边）。
+
+---
+
 **阶段**：Phase 1 — 最小 MCP server ✅ **完成**
 
 **完成**：

@@ -31,7 +31,8 @@ class TileKind(str, Enum):
     DEBRIS_TWIG = "debris_twig"
     DEBRIS_STONE = "debris_stone"
     DEBRIS_TREE = "debris_tree"
-    OBSTACLE = "obstacle"         # impassable structural (wall, water, building)
+    WATER = "water"               # fishable water tile (river/lake/ocean/pond)
+    OBSTACLE = "obstacle"         # impassable structural (wall, building)
     UNKNOWN = "unknown"
 
 
@@ -140,6 +141,22 @@ def classify_tile(raw: dict[str, Any]) -> Tile:
         if "water" in terrain or raw.get("isWatered") or raw.get("IsWatered"):
             return Tile(*pos, TileKind.TILLED_WATERED, raw)
         return Tile(*pos, TileKind.TILLED_DRY, raw)
+
+    # water — fishable. The StardojoMod patch exposes ``is_water`` directly
+    # via Game1.currentLocation.isWaterTile, which is the only reliable signal.
+    # Fall back to string heuristics for older mod builds / unit-test fixtures.
+    if raw.get("is_water"):
+        return Tile(*pos, TileKind.WATER, raw)
+
+    # water — fishable. Stardew exposes water either via tile_properties
+    # ("Water" on the Back layer) or as a "water" terrain string. We must
+    # check this *before* the obstacle fallback so fishing tools can find
+    # shore tiles to face.
+    tile_props = _s(raw.get("tile_properties"))
+    back = _s(raw.get("back_at_tile"))
+    water_text = f"{terrain} {tile_props} {back}"
+    if "water" in water_text and "dirt" not in water_text and "hoedirt" not in water_text:
+        return Tile(*pos, TileKind.WATER, raw)
 
     # obstacles
     if obj or not placeable:

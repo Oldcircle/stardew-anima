@@ -278,6 +278,25 @@ class Bridge:
                 out.append(entry)
         return out
 
+    def fish_auto(self) -> dict[str, Any]:
+        """Trigger the C# mod's full-auto fishing flow.
+
+        The mod handles cast power, bite detection, hook timing, and the
+        BobberBar minigame entirely on the game thread. Returns a parsed
+        result dict ``{ok, reason, fish_name, quantity, rod}``.
+        """
+        import json
+        # Test seam: FakeProxy may expose its own fish_auto.
+        if hasattr(self.proxy, "fish_auto"):
+            return self.proxy.fish_auto()
+        resp = self._raw("fish_auto", timeout=120)
+        if not resp:
+            return {"ok": False, "reason": "no_response"}
+        try:
+            return json.loads(resp)
+        except json.JSONDecodeError:
+            return {"ok": False, "reason": "bad_response", "raw": resp[:200]}
+
     def get_tile_info(self, x: int, y: int) -> dict[str, Any]:
         """Single-tile snapshot. Wraps StarDojo's get_tile_info and parses JSON."""
         import json
