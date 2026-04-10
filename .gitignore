@@ -34,5 +34,12 @@ htmlcov/
 .env
 .env.local
 
+# Internal dev docs (keep local, not published)
+CLAUDE.md
+AGENTS.md
+PLAN.md
+DESIGN.md
+STATUS.md
+
 # Background script outputs (debugging)
 /tmp/
