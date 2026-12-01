@@ -41,6 +41,9 @@ PLAN.md
 DESIGN.md
 STATUS.md
 
+# Publish the shared AI development guide at the repository root
+!/AGENTS.md
+
 # Background script outputs (debugging)
 /tmp/
 /mods/*/bin/
