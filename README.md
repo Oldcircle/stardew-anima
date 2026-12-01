@@ -2,6 +2,7 @@
 
 <p align="center">
   <a href="README.md">English</a> | <a href="README.zh-CN.md">简体中文</a>
+  | <a href="docs/git-guide.zh-CN.md">Git guide (中文)</a>
 </p>
 
 <p align="center">
