@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  一个 Python <a href="https://modelcontextprotocol.io/">MCP 服务器</a>，为 LLM 智能体提供 <strong>28 个语义工具</strong>，在星露谷物语中种地、钓鱼、采集、社交。<br>
+  一个 Python <a href="https://modelcontextprotocol.io/">MCP 服务器</a>，为 LLM 智能体提供 <strong>30 个语义工具</strong>，在星露谷物语中种地、钓鱼、采集、社交。<br>
   基于 <a href="https://github.com/StarDojo2025/stardojo">StarDojo</a> 构建 · 灵感来自 <a href="https://github.com/piyawat-sourcegems/anima">Anima</a>
 </p>
 
@@ -28,7 +28,7 @@
 Claude / 任意 MCP 客户端
         | MCP 协议 (stdio)
         v
-  stardew-anima          28 个语义工具
+  stardew-anima          30 个语义工具
    Python 服务器          "锄一块 3x4 的地" 而非 "转身; 使用; 走一步; 转身; 使用..."
         | socket
         v
@@ -42,18 +42,19 @@ Claude / 任意 MCP 客户端
 
 ## 亮点
 
-- **[意图级工具](#工具-28)** — `till_area(3,4)` 自动装备、清障、行走、锄地。一次调用 = 一个人类意图。如果 AI 需要调 3 次同类工具才完成"一件事"，说明工具粒度错了。
+- **[意图级工具](#工具-30)** — `till_area(3,4)` 自动装备、清障、行走、锄地。一次调用 = 一个人类意图。如果 AI 需要调 3 次同类工具才完成"一件事"，说明工具粒度错了。
 - **[零视觉](#设计约束)** — 纯文字观察，不用截图，不看像素。`observe()` 返回精炼摘要：`[春 12 · 09:30 · 晴] 体力 245/270 · 金币 ¥850 · ...`
 - **[结构化失败](#结构化失败)** — 每个工具返回 `{ok, summary, reason, data}`。部分成功是一等公民：`water_all` 返回 `{watered: 30, partial: true, stopped: "low_stamina"}`，由 AI 决定下一步。
-- **[跨地图导航](#工具-28)** — `go_to("Pierre")` 在 35 个地点的邻接图上跑 BFS。AI 只说去哪，不管怎么走。
-- **[静态知识库](#工具-28)** — 内置 18 种作物、18 个 NPC、5 种水域的完整知识。`lookup_seasonal_crops()` 直接告诉 AI 当季该种什么。
-- **[126 个测试](#测试)** — 完整 mock 测试套件 <2.5 秒，零游戏依赖。21 个工具已在真实游戏中验证通过。
+- **[跨地图导航](#工具-30)** — `go_to("Pierre")` 在 35 个地点的邻接图上跑 BFS。AI 只说去哪，不管怎么走。
+- **[静态知识库](#工具-30)** — 内置 18 种作物、18 个 NPC、5 种水域的完整知识。`lookup_seasonal_crops()` 直接告诉 AI 当季该种什么。
+- **[离线测试](#测试)** — mock 测试套件可独立于游戏运行。21 个工具已在真实游戏中验证通过。
 
-## 工具 (28)
+## 工具 (30)
 
 | 类别 | 工具 | 说明 |
 |---|---|---|
 | **感知** | `observe` `check_farm_state` `check_inventory` | 以结构化文字观察世界 |
+| **农场全图** | `get_farm_overview` `get_island_farm_overview` | 查看主农场或姜岛西部的室外全图状态与坐标明细 |
 | **移动** | `go_to` `go_to_tile` `face` | 跨地图 BFS 导航 + 局部定位 |
 | **背包** | `equip` | 模糊匹配物品名，自动选择栏位 |
 | **种田** | `till_area` `water_all` `plant_seeds` `harvest_all` | 4 次调用完成完整种植周期 |
@@ -88,6 +89,8 @@ ToolResult(
 ```
 
 AI 读取 `reason` 作为枚举码而非解析字符串，让重试和恢复决策变得简单。
+
+两个农场全图工具通过[农场快照 SMAPI Mod](mods/FarmSnapshot/README.md)读取数据，角色可以留在其他地图。
 
 ## 快速开始
 
@@ -130,7 +133,7 @@ uv run python -m stardew_anima.server
 }
 ```
 
-打开 Claude Desktop，你会看到 28 个星露谷工具可用。开始新的一天，让 Claude 去种地吧。
+打开 Claude Desktop，你会看到 30 个星露谷工具可用。开始新的一天，让 Claude 去种地吧。
 
 ### Claude Code 集成
 
@@ -156,7 +159,7 @@ uv run python -m stardew_anima.server
 ```
 src/stardew_anima/
 ├── server/        MCP stdio 入口 — 注册工具、分发调用
-├── tools/         28 个语义工具，装饰器自动注册
+├── tools/         30 个语义工具，装饰器自动注册
 │   ├── registry.py    @tool 装饰器 + ToolRegistry
 │   ├── farming.py     锄地 / 浇水 / 播种 / 收获
 │   ├── fishing.py     扫描钓点 / 抛竿 / 上钩
@@ -171,7 +174,7 @@ src/stardew_anima/
 └── data/          静态知识库（18 种作物、18 个 NPC、5 种水域）
 ```
 
-**新增工具只需一个文件 + 一个装饰器：**
+**在工具模块中定义一个语义工具**
 
 ```python
 from .registry import tool, get_bridge, ToolResult
@@ -190,16 +193,16 @@ def my_new_tool(args: dict) -> ToolResult:
     return ToolResult(ok=True, summary="搞定！")
 ```
 
-MCP 服务器自动发现新工具，无需手动注册。
+如果新建了模块，将它加入 `src/stardew_anima/tools/__init__.py` 的导入列表。模块被导入时，装饰器会把工具注册到 MCP 服务使用的注册表。
 
 ## 测试
 
 ```bash
-# 单元测试 — 126 个 mock 测试，约 2.5 秒，无需游戏
-uv run pytest
+# 运行离线测试
+uv run --locked --extra dev python -m pytest
 
 # Live 测试 — 需要运行中的 Stardew Valley + StarDojo
-STARDOJO_PORT=10783 uv run pytest -m live
+STARDOJO_PORT=10783 uv run --locked --extra dev python -m pytest -m live tests/live
 ```
 
 每个工具都有对应的 mock 测试，验证发出的 socket 命令格式正确。Live 测试通过 `@pytest.mark.live` 标记，连接真实游戏运行。

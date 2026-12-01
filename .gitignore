@@ -43,3 +43,5 @@ STATUS.md
 
 # Background script outputs (debugging)
 /tmp/
+/mods/*/bin/
+/mods/*/obj/

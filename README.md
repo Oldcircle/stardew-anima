@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  A Python <a href="https://modelcontextprotocol.io/">MCP server</a> that gives LLM agents <strong>28 semantic tools</strong> to farm, fish, forage, and socialize in Stardew Valley.<br>
+  A Python <a href="https://modelcontextprotocol.io/">MCP server</a> that gives LLM agents <strong>30 semantic tools</strong> to farm, fish, forage, and socialize in Stardew Valley.<br>
   Built on <a href="https://github.com/StarDojo2025/stardojo">StarDojo</a> · Inspired by <a href="https://github.com/piyawat-sourcegems/anima">Anima</a>
 </p>
 
@@ -28,7 +28,7 @@
 Claude / Any MCP Client
         | MCP protocol (stdio)
         v
-  stardew-anima          28 semantic tools
+  stardew-anima          30 semantic tools
    Python server          "till a 3x4 plot" not "face; use; step; face; use..."
         | socket
         v
@@ -42,18 +42,19 @@ Claude / Any MCP Client
 
 ## Highlights
 
-- **[Intent-Level Tools](#tools-28)** — `till_area(3,4)` auto-equips, clears obstacles, walks tiles, and tills. One call = one human intention. If the AI needs 3 calls to do "one thing", the tool granularity is wrong.
+- **[Intent-Level Tools](#tools-30)** — `till_area(3,4)` auto-equips, clears obstacles, walks tiles, and tills. One call = one human intention. If the AI needs 3 calls to do "one thing", the tool granularity is wrong.
 - **[Zero Vision](#constraints)** — Pure text observation. No screenshots, no pixels. `observe()` returns a compact summary like `[Spring 12 · 09:30 · Sunny] Stamina 245/270 · Gold ¥850 · ...`
 - **[Structured Failure](#structured-failure)** — Every tool returns `{ok, summary, reason, data}`. Partial success is first-class: `water_all` returns `{watered: 30, partial: true, stopped: "low_stamina"}` and lets the AI decide what to do next.
-- **[Cross-Map Navigation](#tools-28)** — `go_to("Pierre")` runs BFS over a 35-location adjacency graph with door entries. The AI says where, not how.
-- **[Static Knowledge](#tools-28)** — 18 crops, 18 NPCs, 5 fishing domains baked in. `lookup_seasonal_crops()` tells the AI what to plant without wiki-crawling.
-- **[126 Tests](#testing)** — Full mock test suite runs in <2.5s with zero game dependency. 21 tools verified live in a real Stardew Valley session.
+- **[Cross-Map Navigation](#tools-30)** — `go_to("Pierre")` runs BFS over a 35-location adjacency graph with door entries. The AI says where, not how.
+- **[Static Knowledge](#tools-30)** — 18 crops, 18 NPCs, 5 fishing domains baked in. `lookup_seasonal_crops()` tells the AI what to plant without wiki-crawling.
+- **[Offline tests](#testing)** — The mock suite runs independently of the game. 21 tools verified live in a real Stardew Valley session.
 
-## Tools (28)
+## Tools (30)
 
 | Category | Tools | What They Do |
 |---|---|---|
 | **Awareness** | `observe` `check_farm_state` `check_inventory` | See the world as structured text |
+| **Farm overview** | `get_farm_overview` `get_island_farm_overview` | Read the full outdoor main farm or Ginger Island West |
 | **Movement** | `go_to` `go_to_tile` `face` | Cross-map BFS navigation + local positioning |
 | **Inventory** | `equip` | Fuzzy-match item by name, auto-select slot |
 | **Farming** | `till_area` `water_all` `plant_seeds` `harvest_all` | Full crop lifecycle in 4 calls |
@@ -88,6 +89,8 @@ ToolResult(
 ```
 
 The AI reads `reason` as a code, not a string to parse. This makes retry/recovery decisions trivial.
+
+The two farm overview tools use the [Farm Snapshot SMAPI mod](mods/FarmSnapshot/README.md). They can query either outdoor map while the player is elsewhere.
 
 ## Quick Start
 
@@ -130,7 +133,7 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 }
 ```
 
-Open Claude Desktop — you'll see 28 Stardew tools available. Start a new day, tell Claude to farm, and watch it go.
+Open Claude Desktop — you'll see 30 Stardew tools available. Start a new day, tell Claude to farm, and watch it go.
 
 ### Claude Code Integration
 
@@ -156,7 +159,7 @@ Add to your Claude Code MCP settings:
 ```
 src/stardew_anima/
 ├── server/        MCP stdio entry point — lists tools, dispatches calls
-├── tools/         28 semantic tools with decorator-based auto-registration
+├── tools/         30 semantic tools with decorator-based auto-registration
 │   ├── registry.py    @tool decorator + ToolRegistry
 │   ├── farming.py     till / water / plant / harvest
 │   ├── fishing.py     scan / cast / hook
@@ -171,7 +174,7 @@ src/stardew_anima/
 └── data/          Static knowledge (18 crops, 18 NPCs, 5 fishing domains)
 ```
 
-**Adding a new tool** is one file + one decorator:
+**Define a semantic tool in a tool module**
 
 ```python
 from .registry import tool, get_bridge, ToolResult
@@ -190,16 +193,16 @@ def my_new_tool(args: dict) -> ToolResult:
     return ToolResult(ok=True, summary="Done!")
 ```
 
-The MCP server picks it up automatically — no central wiring needed.
+If you create a module, add it to the imports in `src/stardew_anima/tools/__init__.py`. Importing the module registers its decorated tools with the MCP server's registry.
 
 ## Testing
 
 ```bash
-# Unit tests — 126 mock tests, ~2.5s, no game required
-uv run pytest
+# Run the offline test suite
+uv run --locked --extra dev python -m pytest
 
 # Live tests — requires running game with StarDojo
-STARDOJO_PORT=10783 uv run pytest -m live
+STARDOJO_PORT=10783 uv run --locked --extra dev python -m pytest -m live tests/live
 ```
 
 Every tool has a corresponding mock test that verifies the socket commands it emits. Live tests run against the actual game with `@pytest.mark.live`.

@@ -1,0 +1,10 @@
+{
+  "Name": "Stardew Anima Farm Snapshot",
+  "Author": "Stardew Anima contributors",
+  "Version": "0.1.0",
+  "Description": "Exports local read-only snapshots of the main and Ginger Island farms for Stardew Anima.",
+  "UniqueID": "StardewAnima.FarmSnapshot",
+  "EntryDll": "FarmSnapshot.dll",
+  "MinimumApiVersion": "4.0.0",
+  "UpdateKeys": []
+}
